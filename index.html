@@ -1,0 +1,716 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Multi‑lane Reddit client · JSON feed</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        font-family:
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          "Helvetica Neue",
+          sans-serif;
+      }
+      body {
+        background: #f1f3f5;
+        padding: 2rem 1rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      .app {
+        max-width: 1440px;
+        width: 100%;
+      }
+      h1 {
+        font-size: 2rem;
+        margin-bottom: 1rem;
+        color: #1a1e2b;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+      }
+      .add-lane-panel {
+        background: white;
+        border-radius: 24px;
+        padding: 1rem 1.5rem;
+        box-shadow:
+          0 8px 20px rgba(0, 0, 0, 0.02),
+          0 2px 6px rgba(0, 0, 0, 0.05);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem;
+        margin-bottom: 2rem;
+        border: 1px solid #e9ecef;
+      }
+      .add-lane-panel label {
+        font-weight: 500;
+        color: #2e3b4e;
+      }
+      .add-lane-panel input {
+        flex: 1 1 260px;
+        padding: 0.75rem 1rem;
+        border: 1px solid #ced4da;
+        border-radius: 40px;
+        font-size: 0.95rem;
+        background: #f8f9fa;
+        transition: 0.15s;
+      }
+      .add-lane-panel input:focus {
+        outline: none;
+        border-color: #339af0;
+        background: white;
+        box-shadow: 0 0 0 3px rgba(51, 154, 240, 0.2);
+      }
+      .add-lane-panel button {
+        background: #2b3a4a;
+        color: white;
+        border: none;
+        padding: 0.7rem 1.5rem;
+        border-radius: 40px;
+        font-weight: 500;
+        font-size: 0.95rem;
+        cursor: pointer;
+        transition: 0.15s;
+        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+        white-space: nowrap;
+      }
+      .add-lane-panel button:hover {
+        background: #1e2a36;
+      }
+      .error-msg {
+        color: #e03131;
+        font-weight: 400;
+        font-size: 0.9rem;
+        background: #fff5f5;
+        padding: 0.4rem 1rem;
+        border-radius: 40px;
+        border: 1px solid #ffc9c9;
+      }
+      .lane-container {
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        gap: 1.5rem;
+        padding: 0.5rem 0.25rem 1.5rem 0.25rem;
+        scrollbar-width: thin;
+        scrollbar-color: #adb5bd #e9ecef;
+      }
+      .lane-container::-webkit-scrollbar {
+        height: 8px;
+      }
+      .lane-container::-webkit-scrollbar-track {
+        background: #e9ecef;
+        border-radius: 12px;
+      }
+      .lane-container::-webkit-scrollbar-thumb {
+        background: #adb5bd;
+        border-radius: 12px;
+      }
+      .lane {
+        flex: 0 0 300px;
+        background: white;
+        border-radius: 24px;
+        box-shadow:
+          0 12px 28px rgba(0, 0, 0, 0.05),
+          0 2px 8px rgba(0, 0, 0, 0.02);
+        border: 1px solid #dee2e6;
+        display: flex;
+        flex-direction: column;
+        max-height: 75vh;
+        transition: box-shadow 0.2s;
+      }
+      .lane-header {
+        padding: 1rem 1.2rem 0.6rem 1.2rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid #edf2f7;
+      }
+      .lane-title {
+        font-weight: 700;
+        font-size: 1.3rem;
+        color: #0c1b2b;
+        display: flex;
+        align-items: center;
+        gap: 0.3rem;
+      }
+      .lane-title span {
+        background: #e7f0ff;
+        color: #1e4f8a;
+        font-size: 0.8rem;
+        font-weight: 600;
+        padding: 0.15rem 0.7rem;
+        border-radius: 40px;
+        margin-left: 0.5rem;
+      }
+      .lane-actions {
+        display: flex;
+        gap: 0.3rem;
+      }
+      .lane-actions button {
+        background: none;
+        border: none;
+        font-size: 1rem;
+        cursor: pointer;
+        padding: 6px 8px;
+        border-radius: 30px;
+        color: #5f6c80;
+        font-weight: 500;
+        transition: 0.1s;
+      }
+      .lane-actions button:hover {
+        background: #f1f4f9;
+        color: #1e2b3a;
+      }
+      .refresh-btn {
+        color: #2f6e9e;
+      }
+      .delete-btn {
+        color: #c92a2a;
+      }
+      .post-list {
+        list-style: none;
+        padding: 0.4rem 0.8rem 0.8rem 0.8rem;
+        margin: 0;
+        overflow-y: auto;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 0.7rem;
+      }
+      .post-item {
+        background: #fafbfc;
+        border-radius: 18px;
+        padding: 0.9rem 1rem;
+        border: 1px solid #edf2f7;
+        transition: background 0.1s;
+      }
+      .post-item:hover {
+        background: #f4f7fb;
+        border-color: #d0d9e4;
+      }
+      .post-title {
+        font-weight: 600;
+        font-size: 0.95rem;
+        line-height: 1.4;
+        color: #152b42;
+        text-decoration: none;
+        display: block;
+        margin-bottom: 0.5rem;
+      }
+      .post-title:visited {
+        color: #5a6a7e;
+      }
+      .post-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        font-size: 0.8rem;
+        color: #576c85;
+        align-items: center;
+      }
+      .post-author {
+        font-weight: 500;
+        background: #e9eef3;
+        padding: 0.2rem 0.6rem;
+        border-radius: 40px;
+      }
+      .post-score {
+        display: flex;
+        align-items: center;
+        gap: 0.2rem;
+        background: #fde7d9;
+        padding: 0.2rem 0.6rem;
+        border-radius: 40px;
+        color: #b45a2b;
+        font-weight: 500;
+      }
+      .post-comments {
+        background: #e3f0fc;
+        padding: 0.2rem 0.6rem;
+        border-radius: 40px;
+        color: #1f6194;
+      }
+      .lane-footer {
+        padding: 0.6rem 1rem 1rem 1rem;
+        border-top: 1px solid #edf2f7;
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.8rem;
+        color: #7e8b9e;
+      }
+      .json-link {
+        color: #3e6b99;
+        text-decoration: none;
+        border: 1px solid #cbd5e1;
+        padding: 0.2rem 1rem;
+        border-radius: 40px;
+        background: #fcfdff;
+      }
+      .json-link:hover {
+        background: #e9ecf3;
+      }
+      .loading-indicator {
+        padding: 2rem 1rem;
+        text-align: center;
+        color: #4b6584;
+        font-style: italic;
+        display: flex;
+        justify-content: center;
+        gap: 0.3rem;
+      }
+      .spinner {
+        display: inline-block;
+        width: 1rem;
+        height: 1rem;
+        border: 2px solid #cbd5e0;
+        border-top-color: #2b6a9c;
+        border-radius: 50%;
+        animation: spin 0.6s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      .error-badge {
+        background: #ffe3e3;
+        color: #b32323;
+        padding: 0.4rem 0.8rem;
+        border-radius: 40px;
+        margin: 1rem;
+        text-align: center;
+        font-size: 0.9rem;
+      }
+      .empty-lane {
+        color: #7d8b9f;
+        text-align: center;
+        padding: 2rem 0.5rem;
+        font-style: italic;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <h1>📰 multi‑reddit · lanes</h1>
+
+      <div class="add-lane-panel">
+        <label for="subredditInput">➕ subreddit name:</label>
+        <input
+          type="text"
+          id="subredditInput"
+          placeholder="e.g. javascript, python, reactjs"
+          autocomplete="off" />
+        <button id="addLaneBtn">Add Subreddit</button>
+        <div id="globalError" class="error-msg" style="display: none"></div>
+      </div>
+
+      <div id="laneContainer" class="lane-container">
+        <!-- lanes injected dynamically -->
+      </div>
+      <div
+        style="
+          margin-top: 0.5rem;
+          color: #4f5d73;
+          font-size: 0.85rem;
+          display: flex;
+          gap: 1.5rem;
+        ">
+        <span>🔁 Refresh — reloads lane</span>
+        <span>🗑️ Delete — removes lane</span>
+        <span>💾 Lanes saved in local storage</span>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        // --- core state & localStorage key
+        const STORAGE_KEY = "redditLanes_v1";
+        let lanes = []; // each lane: { subreddit, posts, loading, error, initialized? }
+        let addInput = document.getElementById("subredditInput");
+        let laneContainer = document.getElementById("laneContainer");
+        let globalErrorDiv = document.getElementById("globalError");
+
+        // --- helper: hide global error
+        function setGlobalError(msg) {
+          if (!msg) {
+            globalErrorDiv.style.display = "none";
+            globalErrorDiv.innerText = "";
+          } else {
+            globalErrorDiv.innerText = msg;
+            globalErrorDiv.style.display = "inline-block";
+          }
+        }
+
+        // --- fetch posts from reddit .json (with timeout & abort handling)
+        async function fetchSubredditPosts(subreddit, signal) {
+          const url = `https://www.reddit.com/r/${encodeURIComponent(subreddit)}.json?limit=25`;
+          const controller = signal ? null : new AbortController(); // we'll use passed signal if any
+          const fetchSignal = signal || (controller && controller.signal);
+          const timeoutMs = 8000;
+
+          let timeoutId;
+          if (!signal) {
+            timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+          }
+
+          try {
+            const res = await fetch(url, { signal: fetchSignal });
+            if (!res.ok) {
+              if (res.status === 404)
+                throw new Error(`r/${subreddit} not found (404)`);
+              throw new Error(`HTTP ${res.status}`);
+            }
+            const data = await res.json();
+            if (!data || !data.data || !Array.isArray(data.data.children)) {
+              throw new Error("Invalid JSON structure from Reddit");
+            }
+            return data.data.children.map((child) => {
+              const post = child.data;
+              return {
+                id: post.id,
+                title: post.title || "[no title]",
+                author: post.author || "[deleted]",
+                score: post.score ?? 0,
+                numComments: post.num_comments ?? 0,
+                url: post.url
+                  ? post.url.startsWith("/r/")
+                    ? "https://reddit.com" + post.url
+                    : post.url
+                  : "#",
+                permalink: post.permalink
+                  ? "https://reddit.com" + post.permalink
+                  : "#",
+              };
+            });
+          } catch (err) {
+            if (err.name === "AbortError")
+              throw new Error("Request timeout or aborted");
+            throw err;
+          } finally {
+            if (!signal && timeoutId) clearTimeout(timeoutId);
+          }
+        }
+
+        // --- load lane from scratch (updates lane in array, re-render)
+        async function loadLane(index, subreddit) {
+          if (!lanes[index] || lanes[index].subreddit !== subreddit) return; // sanity
+
+          lanes[index].loading = true;
+          lanes[index].error = null;
+          lanes[index].posts = [];
+          renderLanes();
+
+          try {
+            const posts = await fetchSubredditPosts(subreddit);
+            // make sure lane wasn't deleted while fetching
+            if (index >= lanes.length || lanes[index].subreddit !== subreddit)
+              return;
+            lanes[index].posts = posts;
+            lanes[index].loading = false;
+          } catch (err) {
+            if (index >= lanes.length || lanes[index].subreddit !== subreddit)
+              return;
+            lanes[index].error = err.message || "Failed to load";
+            lanes[index].loading = false;
+          }
+          renderLanes();
+          saveToLocalStorage();
+        }
+
+        // --- add new lane (with validation)
+        async function addLane(subredditRaw) {
+          setGlobalError("");
+          let subName = subredditRaw.trim().toLowerCase();
+          if (!subName) {
+            setGlobalError("Enter a subreddit name");
+            return false;
+          }
+          // sanitize: remove /r/ if user typed that, and trailing slash
+          subName = subName.replace(/^\/?r\//, "").replace(/\/$/, "");
+          if (!subName.match(/^[A-Za-z0-9_]+$/)) {
+            setGlobalError("Only letters, numbers, underscores allowed");
+            return false;
+          }
+          // check duplicate
+          if (
+            lanes.some(
+              (l) => l.subreddit.toLowerCase() === subName.toLowerCase(),
+            )
+          ) {
+            setGlobalError(`r/${subName} already exists`);
+            return false;
+          }
+
+          const newLane = {
+            subreddit: subName,
+            posts: [],
+            loading: true,
+            error: null,
+          };
+          lanes.push(newLane);
+          const newIndex = lanes.length - 1;
+          renderLanes();
+          saveToLocalStorage();
+
+          // fetch posts (async, will re-render when done)
+          try {
+            const posts = await fetchSubredditPosts(subName);
+            // verify lane still exists and not replaced
+            if (lanes[newIndex] && lanes[newIndex].subreddit === subName) {
+              lanes[newIndex].posts = posts;
+              lanes[newIndex].loading = false;
+            }
+          } catch (err) {
+            if (lanes[newIndex] && lanes[newIndex].subreddit === subName) {
+              lanes[newIndex].error = err.message || "load error";
+              lanes[newIndex].loading = false;
+            }
+          }
+          renderLanes();
+          saveToLocalStorage();
+          return true;
+        }
+
+        // --- delete lane
+        function deleteLane(index) {
+          if (index >= 0 && index < lanes.length) {
+            lanes.splice(index, 1);
+            renderLanes();
+            saveToLocalStorage();
+            setGlobalError("");
+          }
+        }
+
+        // --- refresh lane (re-fetch)
+        function refreshLane(index) {
+          if (!lanes[index]) return;
+          const sub = lanes[index].subreddit;
+          lanes[index].loading = true;
+          lanes[index].error = null;
+          renderLanes();
+
+          fetchSubredditPosts(sub)
+            .then((posts) => {
+              if (lanes[index] && lanes[index].subreddit === sub) {
+                lanes[index].posts = posts;
+                lanes[index].loading = false;
+                renderLanes();
+                saveToLocalStorage();
+              }
+            })
+            .catch((err) => {
+              if (lanes[index] && lanes[index].subreddit === sub) {
+                lanes[index].error = err.message || "refresh error";
+                lanes[index].loading = false;
+                renderLanes();
+                saveToLocalStorage();
+              }
+            });
+        }
+
+        // --- render all lanes based on state
+        function renderLanes() {
+          if (!laneContainer) return;
+          laneContainer.innerHTML = "";
+
+          if (lanes.length === 0) {
+            laneContainer.style.minHeight = "150px";
+            laneContainer.innerHTML =
+              '<div style="width:100%; text-align:center; color:#8395a7; padding:3rem; background:#fcfdff; border-radius:2rem;">✨ Add a subreddit lane to start</div>';
+            return;
+          }
+
+          lanes.forEach((lane, idx) => {
+            const laneDiv = document.createElement("div");
+            laneDiv.className = "lane";
+            laneDiv.dataset.index = idx;
+
+            // --- header
+            const header = document.createElement("div");
+            header.className = "lane-header";
+            header.innerHTML = `
+                    <div class="lane-title">
+                        r/${lane.subreddit}
+                        <span>${lane.posts?.length || 0}</span>
+                    </div>
+                    <div class="lane-actions">
+                        <button class="refresh-btn" title="Refresh lane">↻</button>
+                        <button class="delete-btn" title="Delete lane">✕</button>
+                    </div>
+                `;
+            // attach listeners
+            const refreshBtn = header.querySelector(".refresh-btn");
+            refreshBtn.addEventListener("click", (e) => {
+              e.stopPropagation();
+              refreshLane(idx);
+            });
+            const delBtn = header.querySelector(".delete-btn");
+            delBtn.addEventListener("click", (e) => {
+              e.stopPropagation();
+              deleteLane(idx);
+            });
+
+            // --- main content: post list or loader/error
+            const postList = document.createElement("ul");
+            postList.className = "post-list";
+
+            if (lane.loading) {
+              const loadingItem = document.createElement("li");
+              loadingItem.className = "loading-indicator";
+              loadingItem.innerHTML =
+                '<span class="spinner"></span> fetching posts...';
+              postList.appendChild(loadingItem);
+            } else if (lane.error) {
+              const errorItem = document.createElement("li");
+              errorItem.className = "error-badge";
+              errorItem.innerText = `⚠️ ${lane.error}`;
+              postList.appendChild(errorItem);
+            } else if (!lane.posts || lane.posts.length === 0) {
+              const emptyItem = document.createElement("li");
+              emptyItem.className = "empty-lane";
+              emptyItem.innerText = "no posts found";
+              postList.appendChild(emptyItem);
+            } else {
+              lane.posts.slice(0, 20).forEach((post) => {
+                const li = document.createElement("li");
+                li.className = "post-item";
+                li.innerHTML = `
+                            <a href="${post.url}" target="_blank" rel="noopener" class="post-title">${escapeHtml(post.title)}</a>
+                            <div class="post-meta">
+                                <span class="post-author">u/${escapeHtml(post.author)}</span>
+                                <span class="post-score">⬆️ ${post.score}</span>
+                                <span class="post-comments">💬 ${post.numComments}</span>
+                            </div>
+                        `;
+                postList.appendChild(li);
+              });
+            }
+
+            // --- footer with JSON feed link
+            const footer = document.createElement("div");
+            footer.className = "lane-footer";
+            footer.innerHTML = `
+                    <a href="https://www.reddit.com/r/${lane.subreddit}.json" target="_blank" class="json-link" rel="noopener">🔗 JSON feed</a>
+                    <span></span>
+                `;
+
+            laneDiv.appendChild(header);
+            laneDiv.appendChild(postList);
+            laneDiv.appendChild(footer);
+            laneContainer.appendChild(laneDiv);
+          });
+        }
+
+        // tiny escape util
+        function escapeHtml(unsafe) {
+          return unsafe
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+        }
+
+        // --- localStorage save/load
+        function saveToLocalStorage() {
+          try {
+            const toStore = lanes.map((l) => ({
+              subreddit: l.subreddit,
+              // we do NOT store posts; only subreddit names. Posts reload on next load.
+            }));
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(toStore));
+          } catch (e) {}
+        }
+
+        function loadFromLocalStorage() {
+          try {
+            const stored = localStorage.getItem(STORAGE_KEY);
+            if (!stored) return;
+            const parsed = JSON.parse(stored);
+            if (Array.isArray(parsed)) {
+              // reconstruct lanes with loading = true
+              lanes = parsed.map((item) => ({
+                subreddit: item.subreddit,
+                posts: [],
+                loading: true,
+                error: null,
+              }));
+            }
+          } catch (e) {}
+        }
+
+        // --- init: load stored lanes, then fetch each
+        async function initializeApp() {
+          loadFromLocalStorage();
+
+          // if nothing, add two default lanes as demo (optional)
+          if (lanes.length === 0) {
+            lanes.push({
+              subreddit: "javascript",
+              posts: [],
+              loading: true,
+              error: null,
+            });
+            lanes.push({
+              subreddit: "reactjs",
+              posts: [],
+              loading: true,
+              error: null,
+            });
+          }
+
+          renderLanes();
+
+          // fetch all lanes in parallel, update one by one
+          const fetchPromises = lanes.map((lane, idx) => {
+            return fetchSubredditPosts(lane.subreddit)
+              .then((posts) => {
+                if (lanes[idx] && lanes[idx].subreddit === lane.subreddit) {
+                  lanes[idx].posts = posts;
+                  lanes[idx].loading = false;
+                }
+              })
+              .catch((err) => {
+                if (lanes[idx] && lanes[idx].subreddit === lane.subreddit) {
+                  lanes[idx].error = err.message || "init error";
+                  lanes[idx].loading = false;
+                }
+              });
+          });
+
+          await Promise.allSettled(fetchPromises);
+          renderLanes();
+          saveToLocalStorage(); // just save subreddit names (unchanged)
+        }
+
+        // --- event: add button
+        document
+          .getElementById("addLaneBtn")
+          .addEventListener("click", async () => {
+            const val = addInput.value;
+            addInput.value = "";
+            addInput.focus();
+            await addLane(val);
+          });
+
+        // allow enter key
+        addInput.addEventListener("keypress", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            document.getElementById("addLaneBtn").click();
+          }
+        });
+
+        // start
+        initializeApp();
+      })();
+    </script>
+  </body>
+</html>
